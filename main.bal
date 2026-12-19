@@ -3,6 +3,8 @@ import ballerina/http;
 import ballerina/log;
 import ballerinax/telegram;
 
+configurable int allowedChatId = ?;
+
 listener ai:Listener chatAgentListener = new (listenOn = check http:getDefaultListener());
 listener http:Listener httpListener = check http:getDefaultListener();
 
@@ -28,7 +30,7 @@ function handleTelegramUpdate(json update) {
     if !(idJson is int) || !(textJson is string) {
         return;
     }
-    if idJson != 123456789 { // replace with your Telegram chat ID
+    if idJson != allowedChatId {
         return;
     }
     string replyText;
