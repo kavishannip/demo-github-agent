@@ -4,13 +4,16 @@ import ballerina/log;
 import ballerinax/telegram;
 
 listener ai:Listener chatAgentListener = new (listenOn = check http:getDefaultListener());
+listener http:Listener httpListener = check http:getDefaultListener();
 
 service /demo\-github\-agent on chatAgentListener {
     resource function post chat(@http:Payload ai:ChatReqMessage request) returns ai:ChatRespMessage|error {
         string stringResult = check demo\-github\-agent.run(request.message, request.sessionId);
         return {message: stringResult};
     }
+}
 
+service /demo\-github\-agent/telegram on httpListener {
     resource function post .(@http:Payload json update) returns http:Ok {
         _ = start handleTelegramUpdate(update);
         return http:OK;
