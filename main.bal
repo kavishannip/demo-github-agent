@@ -10,39 +10,34 @@ service /demo\-github\-agent on chatAgentListener {
         string stringResult = check demo\-github\-agent.run(request.message, request.sessionId);
         return {message: stringResult};
     }
-}
 
-listener telegram:Listener telegramListener = new (8090, accessToken = string `${teligramBottk}`, callbackUrl = string `${calbackURL}`, serviceUrl = "https://api.telegram.org");
-
-service telegram:TelegramService on telegramListener {
-    final telegram:Client telegramClient;
-
-    function init() returns error? {
-        self.telegramClient = check new ({accessToken: string `${teligramBottk}`});
-    }
-
-    remote function onMessage(telegram:Message message) returns error? {
-        _ = start self.replyToTelegramMessage(message);
-    }
-
-    function replyToTelegramMessage(telegram:Message message) {
-        string replyText;
-        string? text = message.text;
-        if text is () {
-            replyText = "Sorry, I can only handle text messages right now.";
-        } else {
-            string|error result = demo\-github\-agent.run(text, sessionId = "telegram:" + message.chat.id.toString());
-            if result is error {
-                log:printError("Agent run failed", result);
-                replyText = "Sorry, something went wrong. Please try again.";
-            } else {
-                replyText = result;
-            }
-        }
-        telegram:Message|error sent = self.telegramClient->sendMessage(message.chat.id, replyText);
-        if sent is error {
-            log:printError("Telegram send failed", sent);
-        }
+    resource function post .(@http:Payload json update) returns http:Ok {
+        _ = start handleTelegramUpdate(update);
+        return http:OK;
     }
 }
 
+final telegram:Client telegramClient = check new ({accessToken: teligramBottk});
+
+function handleTelegramUpdate(json update) {
+    json|error idJson = update.message.chat.id;
+    json|error textJson = update.message.text;
+    if !(idJson is int) || !(textJson is string) {
+        return;
+    }
+    if idJson != 123456789 { // replace with your Telegram chat ID
+        return;
+    }
+    string replyText;
+    string|error result = demo\-github\-agent.run(textJson, sessionId = "telegram:" + idJson.toString());
+    if result is error {
+        log:printError("Agent run failed", result);
+        replyText = "Sorry, something went wrong. Please try again.";
+    } else {
+        replyText = result;
+    }
+    telegram:Message|error sent = telegramClient->sendMessage(idJson, replyText);
+    if sent is error {
+        log:printError("Telegram send failed", sent);
+    }
+}
